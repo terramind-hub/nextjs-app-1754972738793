@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+:root {
+  --background: oklch(100% 0 0);
+  --foreground: oklch(15% 0 0);
+  --card: oklch(100% 0 0);
+  --card-foreground: oklch(15% 0 0);
+  --popover: oklch(100% 0 0);
+  --popover-foreground: oklch(15% 0 0);
+  --primary: oklch(47.4% 0.224 262.1);
+  --primary-foreground: oklch(100% 0 0);
+  --secondary: oklch(96.1% 0 0);
+  --secondary-foreground: oklch(45.1% 0 0);
+  --muted: oklch(96.1% 0 0);
+  --muted-foreground: oklch(45.1% 0 0);
+  --accent: oklch(96.1% 0 0);
+  --accent-foreground: oklch(45.1% 0 0);
+  --destructive: oklch(62.8% 0.257 29.2);
+  --destructive-foreground: oklch(100% 0 0);
+  --border: oklch(89.8% 0 0);
+  --input: oklch(89.8% 0 0);
+  --ring: oklch(47.4% 0.224 262.1);
+  --radius: 0.5rem;
+  --chart-1: oklch(62% 0.25 29);
+  --chart-2: oklch(72% 0.20 142);
+  --chart-3: oklch(65% 0.25 262);
+  --chart-4: oklch(70% 0.20 342);
+  --chart-5: oklch(75% 0.15 60);
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@variant dark {
+  :root {
+    --background: oklch(9% 0 0);
+    --foreground: oklch(98% 0 0);
+    --card: oklch(9% 0 0);
+    --card-foreground: oklch(98% 0 0);
+    --popover: oklch(9% 0 0);
+    --popover-foreground: oklch(98% 0 0);
+    --primary: oklch(83.1% 0.194 231.3);
+    --primary-foreground: oklch(9% 0 0);
+    --secondary: oklch(14.9% 0 0);
+    --secondary-foreground: oklch(98% 0 0);
+    --muted: oklch(14.9% 0 0);
+    --muted-foreground: oklch(63.9% 0 0);
+    --accent: oklch(14.9% 0 0);
+    --accent-foreground: oklch(98% 0 0);
+    --destructive: oklch(62.8% 0.257 29.2);
+    --destructive-foreground: oklch(98% 0 0);
+    --border: oklch(14.9% 0 0);
+    --input: oklch(14.9% 0 0);
+    --ring: oklch(83.1% 0.194 231.3);
+    --chart-1: oklch(70% 0.25 29);
+    --chart-2: oklch(80% 0.20 142);
+    --chart-3: oklch(75% 0.25 262);
+    --chart-4: oklch(78% 0.20 342);
+    --chart-5: oklch(83% 0.15 60);
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --border-radius: var(--radius);
+  --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-feature-settings: "rlig" 1, "calt" 1;
+}
+
+/* Custom scrollbar styles */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--muted-foreground);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--foreground);
+}
+
+/* Focus styles */
+.focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Animation utilities */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out;
+}
+
+.animate-slide-in {
+  animation: slideIn 0.3s ease-out;
+}
+
+/* Chart container styles */
+.recharts-wrapper {
+  font-size: 12px;
+}
+
+.recharts-cartesian-axis-tick-value {
+  fill: var(--muted-foreground);
+}
+
+.recharts-legend-item-text {
+  color: var(--foreground) !important;
+}
+
+/* Custom utility classes */
+.text-balance {
+  text-wrap: balance;
+}
+
+.text-pretty {
+  text-wrap: pretty;
+}
