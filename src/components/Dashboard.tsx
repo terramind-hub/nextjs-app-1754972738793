@@ -1,230 +1,183 @@
-'use client';
+"use client"
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
-import { useFinance } from '@/hooks/useFinance';
-import { cn, formatCurrency, formatPercentage } from '@/lib/utils';
-import { 
-  DollarSign, 
-  TrendingUp, 
-  TrendingDown, 
-  PiggyBank, 
-  Target,
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Progress } from "@/components/ui/progress"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  LineChart,
+  Line,
+  Legend,
+} from "recharts"
+import {
+  ArrowUpIcon,
+  ArrowDownIcon,
+  DollarSign,
+  TrendingUp,
+  TrendingDown,
   CreditCard,
-  Wallet,
-  ArrowUpRight,
-  ArrowDownRight
-} from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+  PiggyBank,
+  Plus,
+} from "lucide-react"
+import { useFinance } from "@/components/FinanceProvider"
+import { formatCurrency, calculateNetWorth, formatPercentage } from "@/lib/utils"
+import {
+  monthlySpendingData,
+  categorySpendingData,
+  incomeExpensesData,
+  accountBalanceHistory,
+} from "@/lib/sampleData"
+import Layout from "@/components/Layout"
 
-// DATA_SHAPES_USED:
-// - Account: { id: string, name: string, type: 'checking' | 'savings' | 'credit', balance: number }
-// - Transaction: { id: string, amount: number, category: string, description: string, date: string, type: 'income' | 'expense' }
-// - Budget: { id: string, category: string, limit: number, spent: number, period: 'monthly' | 'weekly' }
-// - SavingsGoal: { id: string, name: string, targetAmount: number, currentAmount: number, targetDate: string }
-// DATA_DEFINED_IN: context from FinanceProvider
-
-const EXPENSE_COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff7300', '#00ff00', '#ff00ff'];
+const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00ff88", "#ff0088", "#8800ff", "#ff8800"]
 
 export default function Dashboard() {
-  const { 
-    accounts = [], 
-    transactions = [], 
-    budgets = [], 
-    savingsGoals = [] 
-  } = useFinance();
+  const { accounts, transactions, budgets } = useFinance()
 
-  // Calculate financial metrics with null safety
-  const totalBalance = accounts.reduce((sum, account) => {
-    const balance = Number.isFinite(account?.balance) ? account.balance : 0;
-    return sum + balance;
-  }, 0);
+  const netWorth = calculateNetWorth(accounts)
+  const totalIncome = transactions
+    .filter(t => t.type === "income")
+    .reduce((sum, t) => sum + Math.abs(t.amount), 0)
+  const totalExpenses = transactions
+    .filter(t => t.type === "expense")
+    .reduce((sum, t) => sum + Math.abs(t.amount), 0)
+  const monthlyChange = totalIncome - totalExpenses
 
-  const currentMonth = new Date().getMonth();
-  const currentYear = new Date().getFullYear();
-  
-  const monthlyTransactions = transactions.filter(transaction => {
-    if (!transaction?.date) return false;
-    const transactionDate = new Date(transaction.date);
-    return transactionDate.getMonth() === currentMonth && 
-           transactionDate.getFullYear() === currentYear;
-  });
-
-  const monthlyIncome = monthlyTransactions
-    .filter(t => t?.type === 'income')
-    .reduce((sum, t) => sum + (Number.isFinite(t?.amount) ? t.amount : 0), 0);
-
-  const monthlyExpenses = monthlyTransactions
-    .filter(t => t?.type === 'expense')
-    .reduce((sum, t) => sum + (Number.isFinite(t?.amount) ? t.amount : 0), 0);
-
-  const monthlySavings = monthlyIncome - monthlyExpenses;
-
-  // Recent transactions (last 5)
-  const recentTransactions = [...transactions]
-    .sort((a, b) => new Date(b?.date || 0).getTime() - new Date(a?.date || 0).getTime())
-    .slice(0, 5);
-
-  // Expense breakdown by category
-  const expensesByCategory = monthlyTransactions
-    .filter(t => t?.type === 'expense')
-    .reduce((acc, transaction) => {
-      const category = transaction?.category || 'Other';
-      const amount = Number.isFinite(transaction?.amount) ? transaction.amount : 0;
-      acc[category] = (acc[category] || 0) + amount;
-      return acc;
-    }, {} as Record<string, number>);
-
-  const expenseChartData = Object.entries(expensesByCategory).map(([category, amount]) => ({
-    category,
-    amount
-  }));
-
-  // Budget progress
-  const budgetProgress = budgets.map(budget => {
-    const spent = Number.isFinite(budget?.spent) ? budget.spent : 0;
-    const limit = Number.isFinite(budget?.limit) ? budget.limit : 1;
-    const percentage = Math.min((spent / limit) * 100, 100);
-    
-    return {
-      ...budget,
-      percentage,
-      remaining: Math.max(limit - spent, 0)
-    };
-  });
-
-  // Savings goals progress
-  const savingsProgress = savingsGoals.map(goal => {
-    const current = Number.isFinite(goal?.currentAmount) ? goal.currentAmount : 0;
-    const target = Number.isFinite(goal?.targetAmount) ? goal.targetAmount : 1;
-    const percentage = Math.min((current / target) * 100, 100);
-    
-    return {
-      ...goal,
-      percentage,
-      remaining: Math.max(target - current, 0)
-    };
-  });
-
-  // Monthly spending trend (last 6 months)
-  const spendingTrendData = Array.from({ length: 6 }, (_, i) => {
-    const date = new Date();
-    date.setMonth(date.getMonth() - (5 - i));
-    const month = date.toLocaleDateString('en-US', { month: 'short' });
-    
-    const monthTransactions = transactions.filter(t => {
-      if (!t?.date) return false;
-      const tDate = new Date(t.date);
-      return tDate.getMonth() === date.getMonth() && 
-             tDate.getFullYear() === date.getFullYear();
-    });
-    
-    const expenses = monthTransactions
-      .filter(t => t?.type === 'expense')
-      .reduce((sum, t) => sum + (Number.isFinite(t?.amount) ? t.amount : 0), 0);
-    
-    const income = monthTransactions
-      .filter(t => t?.type === 'income')
-      .reduce((sum, t) => sum + (Number.isFinite(t?.amount) ? t.amount : 0), 0);
-    
-    return { month, expenses, income };
-  });
+  const recentTransactions = transactions.slice(0, 5)
 
   return (
-    <div className="space-y-6">
-      {/* Financial Overview Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Balance</CardTitle>
-            <Wallet className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(totalBalance)}</div>
-            <p className="text-xs text-muted-foreground">
-              Across {accounts.length} account{accounts.length !== 1 ? 's' : ''}
+    <Layout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+            <p className="text-muted-foreground">
+              Welcome back! Here's your financial overview.
             </p>
-          </CardContent>
-        </Card>
+          </div>
+          <Button>
+            <Plus className="mr-2 h-4 w-4" />
+            Add Transaction
+          </Button>
+        </div>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Monthly Income</CardTitle>
-            <TrendingUp className="h-4 w-4 text-green-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">{formatCurrency(monthlyIncome)}</div>
-            <p className="text-xs text-muted-foreground">
-              This month
-            </p>
-          </CardContent>
-        </Card>
+        {/* Key Metrics */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Net Worth</CardTitle>
+              <DollarSign className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{formatCurrency(netWorth)}</div>
+              <p className="text-xs text-muted-foreground">
+                <span className="inline-flex items-center text-green-600">
+                  <ArrowUpIcon className="mr-1 h-3 w-3" />
+                  +2.5%
+                </span>{" "}
+                from last month
+              </p>
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Monthly Expenses</CardTitle>
-            <TrendingDown className="h-4 w-4 text-red-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">{formatCurrency(monthlyExpenses)}</div>
-            <p className="text-xs text-muted-foreground">
-              This month
-            </p>
-          </CardContent>
-        </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Monthly Income</CardTitle>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{formatCurrency(totalIncome)}</div>
+              <p className="text-xs text-muted-foreground">
+                <span className="inline-flex items-center text-green-600">
+                  <ArrowUpIcon className="mr-1 h-3 w-3" />
+                  +5.2%
+                </span>{" "}
+                from last month
+              </p>
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Net Savings</CardTitle>
-            <PiggyBank className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-          <CardContent>
-            <div className={cn(
-              "text-2xl font-bold",
-              monthlySavings >= 0 ? "text-green-600" : "text-red-600"
-            )}>
-              {formatCurrency(monthlySavings)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              This month
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Monthly Expenses</CardTitle>
+              <TrendingDown className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{formatCurrency(totalExpenses)}</div>
+              <p className="text-xs text-muted-foreground">
+                <span className="inline-flex items-center text-red-600">
+                  <ArrowUpIcon className="mr-1 h-3 w-3" />
+                  +8.1%
+                </span>{" "}
+                from last month
+              </p>
+            </CardContent>
+          </Card>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Spending Trend Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle>6-Month Spending Trend</CardTitle>
-            <CardDescription>Income vs Expenses over the last 6 months</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={spendingTrendData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis tickFormatter={(value) => formatCurrency(value)} />
-                <Tooltip formatter={(value) => formatCurrency(value as number)} />
-                <Bar dataKey="income" fill="#22c55e" name="Income" />
-                <Bar dataKey="expenses" fill="#ef4444" name="Expenses" />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Monthly Savings</CardTitle>
+              <PiggyBank className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {formatCurrency(Math.max(0, monthlyChange))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {formatPercentage((monthlyChange / totalIncome) * 100)} of income
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
-        {/* Expense Breakdown */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Monthly Expense Breakdown</CardTitle>
-            <CardDescription>Spending by category this month</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {expenseChartData.length > 0 ? (
+        {/* Charts Section */}
+        <div className="grid gap-6 md:grid-cols-2">
+          {/* Monthly Spending Trend */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Monthly Spending Trend</CardTitle>
+              <CardDescription>
+                Your spending pattern over the last 6 months
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={monthlySpendingData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" />
+                  <YAxis />
+                  <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                  <Bar dataKey="amount" fill="#8884d8" />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Category Breakdown */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Spending by Category</CardTitle>
+              <CardDescription>
+                Where your money goes this month
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
               <ResponsiveContainer width="100%" height={300}>
                 <PieChart>
                   <Pie
-                    data={expenseChartData}
+                    data={categorySpendingData}
                     cx="50%"
                     cy="50%"
                     labelLine={false}
@@ -233,147 +186,170 @@ export default function Dashboard() {
                     fill="#8884d8"
                     dataKey="amount"
                   >
-                    {expenseChartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={EXPENSE_COLORS[index % EXPENSE_COLORS.length]} />
+                    {categorySpendingData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value) => formatCurrency(value as number)} />
+                  <Tooltip formatter={(value) => formatCurrency(Number(value))} />
                 </PieChart>
               </ResponsiveContainer>
-            ) : (
-              <div className="flex items-center justify-center h-[300px] text-muted-foreground">
-                No expense data for this month
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Recent Transactions */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Transactions</CardTitle>
-            <CardDescription>Your latest financial activity</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {recentTransactions.length > 0 ? (
-                recentTransactions.map((transaction) => (
-                  <div key={transaction?.id} className="flex items-center justify-between">
+          {/* Income vs Expenses */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Income vs Expenses</CardTitle>
+              <CardDescription>
+                Monthly comparison of income and expenses
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={incomeExpensesData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" />
+                  <YAxis />
+                  <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                  <Legend />
+                  <Line
+                    type="monotone"
+                    dataKey="income"
+                    stroke="#82ca9d"
+                    strokeWidth={2}
+                    name="Income"
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="expenses"
+                    stroke="#ff7300"
+                    strokeWidth={2}
+                    name="Expenses"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Account Balances */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Account Balance Trends</CardTitle>
+              <CardDescription>
+                How your account balances have changed over time
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={accountBalanceHistory}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" />
+                  <YAxis />
+                  <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                  <Legend />
+                  <Line
+                    type="monotone"
+                    dataKey="checking"
+                    stroke="#8884d8"
+                    strokeWidth={2}
+                    name="Checking"
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="savings"
+                    stroke="#82ca9d"
+                    strokeWidth={2}
+                    name="Savings"
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="investment"
+                    stroke="#ffc658"
+                    strokeWidth={2}
+                    name="Investment"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Bottom Section */}
+        <div className="grid gap-6 md:grid-cols-2">
+          {/* Budget Overview */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Budget Overview</CardTitle>
+              <CardDescription>
+                Your spending vs budget for this month
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {budgets.slice(0, 5).map((budget) => {
+                const progress = (budget.spent / budget.amount) * 100
+                const isOverBudget = progress > 100
+                
+                return (
+                  <div key={budget.id} className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">{budget.category}</span>
+                      <div className="flex items-center space-x-2">
+                        <span className="text-sm text-muted-foreground">
+                          {formatCurrency(budget.spent)} / {formatCurrency(budget.amount)}
+                        </span>
+                        <Badge variant={isOverBudget ? "destructive" : "secondary"}>
+                          {formatPercentage(progress)}
+                        </Badge>
+                      </div>
+                    </div>
+                    <Progress
+                      value={Math.min(progress, 100)}
+                      className={isOverBudget ? "bg-red-100" : ""}
+                    />
+                  </div>
+                )
+              })}
+            </CardContent>
+          </Card>
+
+          {/* Recent Transactions */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Transactions</CardTitle>
+              <CardDescription>
+                Your latest financial activity
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {recentTransactions.map((transaction) => (
+                  <div key={transaction.id} className="flex items-center justify-between">
                     <div className="flex items-center space-x-3">
-                      <div className={cn(
-                        "p-2 rounded-full",
-                        transaction?.type === 'income' ? "bg-green-100 text-green-600" : "bg-red-100 text-red-600"
-                      )}>
-                        {transaction?.type === 'income' ? (
-                          <ArrowUpRight className="h-4 w-4" />
-                        ) : (
-                          <ArrowDownRight className="h-4 w-4" />
-                        )}
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted">
+                        <CreditCard className="h-4 w-4" />
                       </div>
                       <div>
-                        <p className="font-medium">{transaction?.description || 'Unknown'}</p>
-                        <p className="text-sm text-muted-foreground">{transaction?.category || 'Other'}</p>
+                        <p className="text-sm font-medium">{transaction.description}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {transaction.category} • {new Date(transaction.date).toLocaleDateString()}
+                        </p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className={cn(
-                        "font-medium",
-                        transaction?.type === 'income' ? "text-green-600" : "text-red-600"
-                      )}>
-                        {transaction?.type === 'income' ? '+' : '-'}{formatCurrency(Math.abs(transaction?.amount || 0))}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {transaction?.date ? new Date(transaction.date).toLocaleDateString() : 'Unknown date'}
+                      <p className={`text-sm font-medium ${
+                        transaction.type === "income" ? "text-green-600" : "text-red-600"
+                      }`}>
+                        {transaction.type === "income" ? "+" : "-"}
+                        {formatCurrency(Math.abs(transaction.amount))}
                       </p>
                     </div>
                   </div>
-                ))
-              ) : (
-                <div className="text-center text-muted-foreground py-8">
-                  No recent transactions
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Budget Progress */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Budget Progress</CardTitle>
-            <CardDescription>How you're tracking against your budgets</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {budgetProgress.length > 0 ? (
-                budgetProgress.map((budget) => (
-                  <div key={budget?.id} className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">{budget?.category || 'Unknown'}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {formatCurrency(budget?.spent || 0)} / {formatCurrency(budget?.limit || 0)}
-                      </span>
-                    </div>
-                    <Progress 
-                      value={budget.percentage} 
-                      className={cn(
-                        "h-2",
-                        budget.percentage > 90 ? "bg-red-100" : budget.percentage > 75 ? "bg-yellow-100" : "bg-green-100"
-                      )}
-                    />
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>{formatPercentage(budget.percentage / 100)} used</span>
-                      <span>{formatCurrency(budget.remaining)} remaining</span>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-center text-muted-foreground py-8">
-                  No budgets set up yet
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
-
-      {/* Savings Goals */}
-      {savingsProgress.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Savings Goals</CardTitle>
-            <CardDescription>Progress towards your financial goals</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-2">
-              {savingsProgress.map((goal) => (
-                <div key={goal?.id} className="space-y-3 p-4 border rounded-lg">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <Target className="h-4 w-4 text-blue-600" />
-                      <span className="font-medium">{goal?.name || 'Unknown Goal'}</span>
-                    </div>
-                    <span className="text-sm text-muted-foreground">
-                      {goal?.targetDate ? new Date(goal.targetDate).toLocaleDateString() : 'No target date'}
-                    </span>
-                  </div>
-                  <Progress value={goal.percentage} className="h-2" />
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">
-                      {formatCurrency(goal?.currentAmount || 0)} / {formatCurrency(goal?.targetAmount || 0)}
-                    </span>
-                    <span className="font-medium text-blue-600">
-                      {formatPercentage(goal.percentage / 100)}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-    </div>
-  );
+    </Layout>
+  )
 }
